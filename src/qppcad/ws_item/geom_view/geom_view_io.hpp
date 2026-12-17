@@ -235,8 +235,9 @@ namespace qpp {
               for (int i = 0; i < _item->m_geom->nat(); i++)
                 _item->m_geom->coord(i) = -center + _item->m_geom->pos(i) ;
 
-              _item->m_ext_obs->aabb.min = -center + _item->m_ext_obs->aabb.min;
-              _item->m_ext_obs->aabb.max = -center + _item->m_ext_obs->aabb.max;
+              //KMA: Now work without it
+              //_item->m_ext_obs->aabb.min = -center + _item->m_ext_obs->aabb.min;
+              //_item->m_ext_obs->aabb.max = -center + _item->m_ext_obs->aabb.max;
 
               for (auto &anim : _item->m_anim->m_anim_data)
                 for (auto &anim_frame : anim.frames)

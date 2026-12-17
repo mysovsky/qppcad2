@@ -144,14 +144,13 @@ geom_view_t::geom_view_t(std::shared_ptr<xgeometry<float> > g,
 void geom_view_t::vote_for_view_vectors(vector3<float> &out_look_pos,
                                         vector3<float> &out_look_at) {
   if (m_geom->nat() > 1) {
-      out_look_at += (m_ext_obs->aabb.max + m_ext_obs->aabb.min) / 2.0;
-      vector3<float> bb_size = m_ext_obs->aabb.max - m_ext_obs->aabb.min;
-      float size = bb_size.norm();
-      float g_sz_mod = 2.0f;
-      out_look_pos +=
-          g_sz_mod * m_ext_obs->aabb.max.normalized() * clamp<float>(size, 10.0, 60.0);
-    } else out_look_pos += vector3<float>(0.0, 0.0, -5.0);
-
+    const auto &bb = m_ext_obs->get_aabb();
+    out_look_at += (bb.max + bb.min) / 2.0;
+    vector3<float> bb_size = bb.max - bb.min;
+    float size = bb_size.norm();
+    float g_sz_mod = 2.0f;
+    out_look_pos += g_sz_mod * bb.max.normalized() * clamp<float>(size, 10.0, 60.0);
+  } else out_look_pos += vector3<float>(0.0, 0.0, -5.0);
 }
 
 void geom_view_t::target_view(cam_tv_e target_view_src,
@@ -160,11 +159,13 @@ void geom_view_t::target_view(cam_tv_e target_view_src,
                               vector3<float> &look_up,
                               bool &need_to_update_camera) {
 
+  const auto &bb = m_ext_obs->get_aabb();
+
   auto new_target_view = target_view_src;
 
   if (new_target_view == cam_tv_e::tv_auto) {
     if (m_geom->DIM() != 0) new_target_view = cam_tv_e::tv_a;
-      else if (m_ext_obs->aabb.center().isApprox(vector3<float>{0}, 0.001f))
+      else if (bb.center().isApprox(vector3<float>{0}, 0.001f))
         new_target_view = cam_tv_e::tv_x;
       else
         new_target_view = cam_tv_e::tv_cc;
@@ -173,7 +174,7 @@ void geom_view_t::target_view(cam_tv_e target_view_src,
   switch (new_target_view) {
 
     case cam_tv_e::tv_x : {
-        float axis_size = std::max(2.0f, m_ext_obs->aabb.max[0] - m_ext_obs->aabb.min[0]);
+        float axis_size = std::max(2.0f, bb.max[0] - bb.min[0]);
         look_from = m_pos - 2.0f*vector3<float>(axis_size, 0.0, 0.0);
         look_to = m_pos;
         look_up = {0.0 , 0.0 , 1.0};
@@ -182,7 +183,7 @@ void geom_view_t::target_view(cam_tv_e target_view_src,
       }
 
     case cam_tv_e::tv_y : {
-        float axis_size = std::max(2.0f, m_ext_obs->aabb.max[1] - m_ext_obs->aabb.min[1]);
+        float axis_size = std::max(2.0f, bb.max[1] - bb.min[1]);
         look_from = m_pos - 2.0f*vector3<float>(0.0, axis_size, 0.0);
         look_to = m_pos;
         look_up = {0.0, 0.0, 1.0};
@@ -191,7 +192,7 @@ void geom_view_t::target_view(cam_tv_e target_view_src,
       }
 
     case cam_tv_e::tv_z : {
-        float axis_size = std::max(2.0f, m_ext_obs->aabb.max[2] - m_ext_obs->aabb.min[2]);
+        float axis_size = std::max(2.0f, bb.max[2] - bb.min[2]);
         look_from = m_pos - 2.0f*vector3<float>(0.0, 0.0, axis_size);
         look_to = m_pos;
         look_up = {0.0, 1.0, 0.0};
@@ -227,9 +228,9 @@ void geom_view_t::target_view(cam_tv_e target_view_src,
       }
 
     case cam_tv_e::tv_cc : {
-        float axis_size = std::max(2.0f, m_ext_obs->aabb.max[0] - m_ext_obs->aabb.min[0]);
-        look_from = m_pos + axis_size * (m_ext_obs->aabb.max - m_ext_obs->aabb.min).normalized();
-        look_to = m_pos + (m_ext_obs->aabb.max + m_ext_obs->aabb.min) * 0.5;
+        float axis_size = std::max(2.0f, bb.max[0] - bb.min[0]);
+        look_from = m_pos + axis_size * (bb.max - bb.min).normalized();
+        look_to = m_pos + (bb.max + bb.min) * 0.5;
         look_up = {0.0 , 0.0 , 1.0};
         need_to_update_camera = true;
         break;
@@ -242,10 +243,9 @@ void geom_view_t::target_view(cam_tv_e target_view_src,
     }
 
 }
-
 void geom_view_t::geometry_changed() {
   if (m_ext_obs)
-    m_aabb = m_ext_obs->aabb;
+    m_aabb = m_ext_obs->get_aabb();
 }
 
 void geom_view_t::render() {
@@ -991,7 +991,7 @@ void geom_view_t::copy_cell(geom_view_t &src, bool rebuild_tws_tree) {
 
   if (rebuild_tws_tree) {
       m_tws_tr->do_action(act_lock | act_clear_all);
-      m_ext_obs->first_data = true;
+      m_ext_obs->mark_dirty();
     }
 
   //  m_geom->DIM = src.m_geom->DIM;
@@ -1331,7 +1331,7 @@ void geom_view_t::delete_atoms(std::set<int> &to_delete) {
 void geom_view_t::begin_structure_change() {
 
   m_tws_tr->do_action(act_lock | act_clear_all);
-  m_ext_obs->first_data = true;
+  m_ext_obs->mark_dirty();
 
 }
 
@@ -1457,8 +1457,7 @@ void geom_view_t::shift(const vector3<float> shift) {
   for (int i = 0; i < m_geom->nat(); i++)
     m_geom->coord(i) = shift + m_geom->pos(i) ;
 
-  m_ext_obs->aabb.min = shift + m_ext_obs->aabb.min;
-  m_ext_obs->aabb.max = shift + m_ext_obs->aabb.max;
+  m_ext_obs->apply_shift(shift);
   m_tws_tr->apply_shift(shift);
 
   m_tws_tr->do_action(act_unlock);
@@ -1728,7 +1727,7 @@ void geom_view_t::load_from_json(json &data, repair_connection_info_t &rep_info)
 
   m_tws_tr->do_action(act_lock | act_clear_all);
 
-  m_ext_obs->first_data = true;
+  m_ext_obs->mark_dirty();
 
   if (m_geom->DIM()>0) {
 

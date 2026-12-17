@@ -38,19 +38,17 @@ std::shared_ptr<ws_item_t> construct_from_geom(
     auto as_gv = new_item->cast_as<geom_view_t>();
     if(!as_gv) return nullptr;
 
-    if (as_gv->m_geom) {
-        as_gv->m_geom->remove_observer(*as_gv->m_ext_obs);
-        as_gv->m_geom->remove_observer(*as_gv->m_tws_tr);
-      }
+    if (as_gv->m_geom)
+      as_gv->m_geom->remove_observer(*as_gv->m_tws_tr);
 
     as_gv->m_geom = geom;
-    as_gv -> hardcoded_xfields = false;
-    as_gv->m_ext_obs->geom = as_gv->m_geom.get();
+    as_gv->hardcoded_xfields = false;
     as_gv->m_tws_tr->geom = as_gv->m_geom.get();
+    as_gv->m_ext_obs->rebind(*as_gv->m_geom);  // removes from old, adds to new, marks dirty
 
     as_gv->m_tws_tr->do_action(act_lock | act_clear_all);
-    as_gv->m_geom->add_observer(*as_gv->m_ext_obs);
-    as_gv->m_geom->add_observer(*as_gv->m_tws_tr);
+    as_gv->m_geom->add_observer(*as_gv->m_tws_tr);    
+
     as_gv->m_tws_tr->do_action(act_unlock | act_rebuild_tree);
     as_gv->m_tws_tr->do_action(act_rebuild_ntable);
     as_gv->m_name = name;

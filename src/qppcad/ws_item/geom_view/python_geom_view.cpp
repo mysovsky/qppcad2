@@ -241,7 +241,7 @@ void py_geom_view_reg_helper_t::reg(
          .def_property("cell_within_eps",
                        [](geom_view_t &src){ return src.m_tws_tr->m_cell_within_eps;},
                        &geom_view_t::set_cell_within_eps)
-         .def("bb_ext", [](geom_view_t &src){return src.m_ext_obs->aabb;})
+         .def("bb_ext", [](geom_view_t &src){return src.m_ext_obs->get_aabb();})
          .def("upd_dist", &geom_view_t::update_inter_atomic_dist_ex,
               py::arg("new_dist"), py::arg("at1"), py::arg("at2"),
               py::arg("mode") = pair_dist_mode_e::transform_both)

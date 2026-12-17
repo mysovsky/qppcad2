@@ -830,7 +830,7 @@ void simple_query::convert_selected_units(spatial_units_e new_unit) {
   float mod = new_unit == spatial_units_ang ? qpp::bohr_to_angs : qpp::ang_to_bohr;
 
   al->m_tws_tr->do_action(act_lock | act_clear_all);
-  al->m_ext_obs->first_data = true;
+  al->m_ext_obs->mark_dirty();
 
   //transform cell
   for (int i = 0; i < al->m_geom->DIM(); i++) al->m_geom->cell->v[i] *= mod;
